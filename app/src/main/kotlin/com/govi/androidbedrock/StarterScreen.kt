@@ -141,6 +141,12 @@ fun StarterScreen(
                         badge = "MVI",
                         onClick = { onOptionClick("mvi-architecture") },
                     )
+                    DemoOptionRow(
+                        title = "7. Server-Driven UI Engine",
+                        desc = "Polymorphic JSON UI, live schema editor, conditional state, and feature plugins",
+                        badge = "SDUI",
+                        onClick = { onOptionClick("sdui-engine") },
+                    )
 
                     Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
                     SecondaryButton(
@@ -183,6 +189,11 @@ fun StarterScreen(
                     ModuleItem(
                         name = ":core:ui",
                         desc = "Material 3 design system, typography, color palettes, reusable components",
+                        icon = Icons.Default.CheckCircle,
+                    )
+                    ModuleItem(
+                        name = ":core:sdui",
+                        desc = "Agile Server-Driven UI engine with extensible Hilt widget & action plugins",
                         icon = Icons.Default.CheckCircle,
                     )
                 }

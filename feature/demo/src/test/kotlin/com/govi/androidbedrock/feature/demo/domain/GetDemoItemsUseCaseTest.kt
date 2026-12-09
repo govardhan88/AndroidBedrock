@@ -27,13 +27,14 @@ class GetDemoItemsUseCaseTest {
             val result = getDemoItemsUseCase()
             assertTrue(result.isSuccess)
             val items = result.getOrThrow()
-            assertEquals(6, items.size)
+            assertEquals(7, items.size)
             assertTrue(items.any { it.id == "ui-components" })
             assertTrue(items.any { it.id == "network-resilience" })
             assertTrue(items.any { it.id == "offline-detection" })
             assertTrue(items.any { it.id == "secure-datastore" })
             assertTrue(items.any { it.id == "telemetry" })
             assertTrue(items.any { it.id == "mvi-architecture" })
+            assertTrue(items.any { it.id == "sdui-engine" })
         }
 
     @Test

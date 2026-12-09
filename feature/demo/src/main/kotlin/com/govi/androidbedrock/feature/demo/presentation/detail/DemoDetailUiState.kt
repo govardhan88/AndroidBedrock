@@ -3,7 +3,10 @@ package com.govi.androidbedrock.feature.demo.presentation.detail
 import com.govi.androidbedrock.core.base.mvi.UiEffect
 import com.govi.androidbedrock.core.base.mvi.UiIntent
 import com.govi.androidbedrock.core.base.mvi.UiState
+import com.govi.androidbedrock.core.sdui.model.SduiAction
+import com.govi.androidbedrock.core.sdui.model.SduiScreenSchema
 import com.govi.androidbedrock.feature.demo.domain.model.DemoItem
+import com.govi.androidbedrock.feature.demo.presentation.sdui.DemoSduiPresets
 
 data class DemoDetailUiState(
     val optionId: String = "",
@@ -31,6 +34,14 @@ data class DemoDetailUiState(
     // Interactive states for MVI demo
     val mviCounter: Int = 0,
     val isMviAsyncRunning: Boolean = false,
+    // Interactive states for SDUI demo
+    val selectedSduiPresetId: String = DemoSduiPresets.all.first().id,
+    val sduiJsonInput: String = DemoSduiPresets.all.first().json,
+    val parsedSduiSchema: SduiScreenSchema? = null,
+    val sduiParseError: String? = null,
+    val sduiActionLog: List<String> = emptyList(),
+    val sduiShowJsonEditor: Boolean = false,
+    val sduiShowUnknownPlaceholders: Boolean = true,
 ) : UiState
 
 sealed interface DemoDetailIntent : UiIntent {
@@ -93,6 +104,25 @@ sealed interface DemoDetailIntent : UiIntent {
     data object IncrementMviCounter : DemoDetailIntent
 
     data object TriggerMviAsync : DemoDetailIntent
+
+    // SDUI actions
+    data class SelectSduiPreset(
+        val presetId: String,
+    ) : DemoDetailIntent
+
+    data class UpdateSduiJson(
+        val rawJson: String,
+    ) : DemoDetailIntent
+
+    data object ApplySduiJson : DemoDetailIntent
+
+    data object ToggleSduiJsonEditor : DemoDetailIntent
+
+    data object ToggleSduiUnknownPlaceholders : DemoDetailIntent
+
+    data class DispatchSduiAction(
+        val action: SduiAction,
+    ) : DemoDetailIntent
 }
 
 sealed interface DemoDetailEffect : UiEffect {

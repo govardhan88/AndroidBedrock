@@ -7,8 +7,14 @@ import com.govi.androidbedrock.core.firebase.crashlytics.CrashReporter
 import com.govi.androidbedrock.core.navigation.AppNavigator
 import com.govi.androidbedrock.core.navigation.NavigationIntent
 import com.govi.androidbedrock.core.network.connectivity.NetworkMonitor
+import com.govi.androidbedrock.core.sdui.action.SetStateAction
+import com.govi.androidbedrock.core.sdui.engine.SduiActionDispatcher
+import com.govi.androidbedrock.core.sdui.parser.SduiParser
+import com.govi.androidbedrock.core.sdui.state.SduiStateStore
 import com.govi.androidbedrock.feature.demo.data.repository.DemoRepositoryImpl
 import com.govi.androidbedrock.feature.demo.domain.usecase.GetDemoItemByIdUseCase
+import com.govi.androidbedrock.feature.demo.presentation.sdui.DemoMetricTilePlugin
+import com.govi.androidbedrock.feature.demo.presentation.sdui.DemoSduiRouteResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -183,6 +189,16 @@ class DemoDetailViewModelTest {
         crashReporter = FakeCrashReporter()
         repository = DemoRepositoryImpl()
         getItemByIdUseCase = GetDemoItemByIdUseCase(repository)
+        val metricTilePlugin = DemoMetricTilePlugin()
+        val sduiParser = SduiParser(nodePlugins = setOf(metricTilePlugin))
+        val sduiStateStore = SduiStateStore()
+        val sduiActionDispatcher =
+            SduiActionDispatcher(
+                appNavigator = navigator,
+                analyticsTracker = analyticsTracker,
+                actionHandlers = emptySet(),
+                routeResolvers = setOf(DemoSduiRouteResolver()),
+            )
 
         viewModel =
             DemoDetailViewModel(
@@ -193,6 +209,10 @@ class DemoDetailViewModelTest {
                 tokenDataStore = tokenDataStore,
                 analyticsTracker = analyticsTracker,
                 crashReporter = crashReporter,
+                sduiParser = sduiParser,
+                sduiActionDispatcher = sduiActionDispatcher,
+                sduiStateStore = sduiStateStore,
+                sduiNodePlugins = setOf(metricTilePlugin),
             )
     }
 
@@ -381,5 +401,46 @@ class DemoDetailViewModelTest {
         runTest {
             viewModel.processIntent(DemoDetailIntent.IncrementMviCounter)
             assertEquals(1, viewModel.uiState.value.mviCounter)
+        }
+
+    @Test
+    fun `SelectSduiPreset loads preset schema and resets reactive state`() =
+        runTest {
+            viewModel.processIntent(DemoDetailIntent.SelectSduiPreset("dynamic-form"))
+            val state = viewModel.uiState.value
+            assertEquals("dynamic-form", state.selectedSduiPresetId)
+            assertEquals("onboarding_kyc", state.parsedSduiSchema?.screenId)
+            assertEquals("false", viewModel.sduiStateStore.get("accepted_terms"))
+        }
+
+    @Test
+    fun `ApplySduiJson captures parse errors on malformed json`() =
+        runTest {
+            viewModel.processIntent(DemoDetailIntent.UpdateSduiJson("{ broken json"))
+            viewModel.processIntent(DemoDetailIntent.ApplySduiJson)
+            assertNotNull(viewModel.uiState.value.sduiParseError)
+        }
+
+    @Test
+    fun `DispatchSduiAction updates SDUI state and records action log`() =
+        runTest {
+            viewModel.processIntent(DemoDetailIntent.DispatchSduiAction(SetStateAction("tier", "Platinum")))
+            advanceUntilIdle()
+            assertEquals("Platinum", viewModel.sduiStateStore.get("tier"))
+            assertTrue(
+                viewModel.uiState.value.sduiActionLog
+                    .any { it.contains("set_state(tier=Platinum)") },
+            )
+        }
+
+    @Test
+    fun `ToggleSduiJsonEditor and ToggleSduiUnknownPlaceholders flip flags`() =
+        runTest {
+            val initialEditor = viewModel.uiState.value.sduiShowJsonEditor
+            val initialFallback = viewModel.uiState.value.sduiShowUnknownPlaceholders
+            viewModel.processIntent(DemoDetailIntent.ToggleSduiJsonEditor)
+            viewModel.processIntent(DemoDetailIntent.ToggleSduiUnknownPlaceholders)
+            assertEquals(!initialEditor, viewModel.uiState.value.sduiShowJsonEditor)
+            assertEquals(!initialFallback, viewModel.uiState.value.sduiShowUnknownPlaceholders)
         }
 }

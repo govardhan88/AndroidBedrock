@@ -177,6 +177,7 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":core:ui"))
     implementation(project(":core:firebase"))
+    implementation(project(":core:sdui"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -75,7 +75,7 @@ class DemoViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(state.itemsState is AsyncState.Success)
             val items = (state.itemsState as AsyncState.Success).data
-            assertEquals(6, items.size)
+            assertEquals(7, items.size)
         }
 
     @Test
