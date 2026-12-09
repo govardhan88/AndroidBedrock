@@ -12,7 +12,14 @@ import com.govi.androidbedrock.core.navigation.route.AppRoute
 import com.govi.androidbedrock.core.network.connectivity.NetworkMonitor
 import com.govi.androidbedrock.core.network.error.HttpErrorMessages
 import com.govi.androidbedrock.core.network.error.RemoteErrorParser
+import com.govi.androidbedrock.core.sdui.engine.SduiActionDispatcher
+import com.govi.androidbedrock.core.sdui.engine.SduiUiEvent
+import com.govi.androidbedrock.core.sdui.model.SduiAction
+import com.govi.androidbedrock.core.sdui.parser.SduiParser
+import com.govi.androidbedrock.core.sdui.plugin.SduiNodePlugin
+import com.govi.androidbedrock.core.sdui.state.SduiStateStore
 import com.govi.androidbedrock.feature.demo.domain.usecase.GetDemoItemByIdUseCase
+import com.govi.androidbedrock.feature.demo.presentation.sdui.DemoSduiPresets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -28,6 +35,10 @@ class DemoDetailViewModel @Inject constructor(
     private val tokenDataStore: TokenDataStore,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
+    private val sduiParser: SduiParser,
+    private val sduiActionDispatcher: SduiActionDispatcher,
+    val sduiStateStore: SduiStateStore,
+    val sduiNodePlugins: Set<@JvmSuppressWildcards SduiNodePlugin>,
 ) : BaseViewModel<DemoDetailUiState, DemoDetailIntent, DemoDetailEffect>(DemoDetailUiState()) {
     init {
         val route = runCatching { savedStateHandle.toRoute<AppRoute.DemoDetail>() }.getOrNull()
@@ -36,6 +47,8 @@ class DemoDetailViewModel @Inject constructor(
             loadOption(optionId)
         }
         observeSavedToken()
+        observeSduiEvents()
+        applySduiJson(currentState.sduiJsonInput)
     }
 
     override fun processIntent(intent: DemoDetailIntent) {
@@ -63,6 +76,13 @@ class DemoDetailViewModel @Inject constructor(
             is DemoDetailIntent.SelectOfflineFormat -> updateState { copy(activeOfflineFormat = intent.format) }
             is DemoDetailIntent.IncrementMviCounter -> updateState { copy(mviCounter = mviCounter + 1) }
             is DemoDetailIntent.TriggerMviAsync -> onTriggerMviAsync()
+            is DemoDetailIntent.SelectSduiPreset -> onSelectSduiPreset(intent.presetId)
+            is DemoDetailIntent.UpdateSduiJson -> updateState { copy(sduiJsonInput = intent.rawJson) }
+            is DemoDetailIntent.ApplySduiJson -> applySduiJson(currentState.sduiJsonInput)
+            is DemoDetailIntent.ToggleSduiJsonEditor -> updateState { copy(sduiShowJsonEditor = !sduiShowJsonEditor) }
+            is DemoDetailIntent.ToggleSduiUnknownPlaceholders ->
+                updateState { copy(sduiShowUnknownPlaceholders = !sduiShowUnknownPlaceholders) }
+            is DemoDetailIntent.DispatchSduiAction -> onDispatchSduiAction(intent.action)
         }
     }
 
@@ -202,5 +222,54 @@ class DemoDetailViewModel @Inject constructor(
 
     fun onBackClicked() {
         appNavigator.navigateBack()
+    }
+
+    private fun observeSduiEvents() {
+        viewModelScope.launch {
+            sduiActionDispatcher.events.collect { event ->
+                when (event) {
+                    is SduiUiEvent.ShowMessage -> {
+                        sendEffect(DemoDetailEffect.ShowSnackbar(event.message))
+                    }
+                    is SduiUiEvent.ActionExecuted -> {
+                        val logEntry = "[SDUI Action] ${event.summary}"
+                        updateState { copy(sduiActionLog = listOf(logEntry) + sduiActionLog) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onSelectSduiPreset(presetId: String) {
+        val preset = DemoSduiPresets.all.find { it.id == presetId } ?: return
+        updateState {
+            copy(
+                selectedSduiPresetId = preset.id,
+                sduiJsonInput = preset.json,
+            )
+        }
+        applySduiJson(preset.json)
+    }
+
+    private fun applySduiJson(rawJson: String) {
+        sduiParser
+            .parseScreen(rawJson)
+            .onSuccess { schema ->
+                sduiStateStore.reset(schema.initialState)
+                updateState {
+                    copy(
+                        parsedSduiSchema = schema,
+                        sduiParseError = null,
+                    )
+                }
+            }.onError { error ->
+                updateState { copy(sduiParseError = error.message) }
+            }
+    }
+
+    private fun onDispatchSduiAction(action: SduiAction) {
+        viewModelScope.launch {
+            sduiActionDispatcher.dispatch(action, sduiStateStore)
+        }
     }
 }

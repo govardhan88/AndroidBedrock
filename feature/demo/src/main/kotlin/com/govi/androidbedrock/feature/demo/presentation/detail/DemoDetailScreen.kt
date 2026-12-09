@@ -32,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.govi.androidbedrock.core.sdui.plugin.SduiNodePlugin
+import com.govi.androidbedrock.core.sdui.state.SduiStateStore
+import com.govi.androidbedrock.core.sdui.ui.SduiScreenRenderer
 import com.govi.androidbedrock.core.ui.component.badge.StatusBadge
 import com.govi.androidbedrock.core.ui.component.badge.StatusVariant
 import com.govi.androidbedrock.core.ui.component.bar.AppTopBar
@@ -50,6 +53,7 @@ import com.govi.androidbedrock.core.ui.component.nointernet.openWirelessSettings
 import com.govi.androidbedrock.core.ui.component.shimmer.ShimmerListItem
 import com.govi.androidbedrock.core.ui.theme.spacing
 import com.govi.androidbedrock.core.ui.util.ObserveAsEvents
+import com.govi.androidbedrock.feature.demo.presentation.sdui.DemoSduiPresets
 import kotlinx.coroutines.launch
 
 @Composable
@@ -81,6 +85,8 @@ fun DemoDetailRoute(
         isOnline = isOnline,
         snackbarHostState = snackbarHostState,
         context = context,
+        sduiStateStore = viewModel.sduiStateStore,
+        sduiNodePlugins = viewModel.sduiNodePlugins,
         onIntent = viewModel::processIntent,
         modifier = modifier,
     )
@@ -92,6 +98,8 @@ fun DemoDetailScreen(
     isOnline: Boolean,
     snackbarHostState: SnackbarHostState,
     context: Context,
+    sduiStateStore: SduiStateStore,
+    sduiNodePlugins: Set<SduiNodePlugin>,
     onIntent: (DemoDetailIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -165,6 +173,13 @@ fun DemoDetailScreen(
                 "secure-datastore" -> SecureDataStoreDemoSection(uiState = uiState, onIntent = onIntent)
                 "telemetry" -> TelemetryDemoSection(uiState = uiState, onIntent = onIntent)
                 "mvi-architecture" -> MviArchitectureDemoSection(uiState = uiState, onIntent = onIntent)
+                "sdui-engine" ->
+                    SduiEngineDemoSection(
+                        uiState = uiState,
+                        sduiStateStore = sduiStateStore,
+                        sduiNodePlugins = sduiNodePlugins,
+                        onIntent = onIntent,
+                    )
                 else -> GenericDemoSection(uiState = uiState)
             }
         }
@@ -703,6 +718,139 @@ private fun MviArchitectureDemoSection(
                     isLoading = uiState.isMviAsyncRunning,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// Section 7: Server-Driven UI Engine Demo
+// -------------------------------------------------------------------------
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SduiEngineDemoSection(
+    uiState: DemoDetailUiState,
+    sduiStateStore: SduiStateStore,
+    sduiNodePlugins: Set<SduiNodePlugin>,
+    onIntent: (DemoDetailIntent) -> Unit,
+) {
+    val spacing = MaterialTheme.spacing
+    val sduiState by sduiStateStore.state.collectAsStateWithLifecycle()
+
+    Text(
+        text = "1. Select Scenario Preset",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+    )
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+    ) {
+        DemoSduiPresets.all.forEach { preset ->
+            val isSelected = preset.id == uiState.selectedSduiPresetId
+            SuggestionChip(
+                onClick = { onIntent(DemoDetailIntent.SelectSduiPreset(preset.id)) },
+                label = {
+                    Text(
+                        text = if (isSelected) "* ${preset.title}" else preset.title,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+    ) {
+        SecondaryButton(
+            text = if (uiState.sduiShowJsonEditor) "Hide JSON" else "Edit JSON",
+            onClick = { onIntent(DemoDetailIntent.ToggleSduiJsonEditor) },
+            modifier = Modifier.weight(1f),
+        )
+        AppOutlinedButton(
+            text = if (uiState.sduiShowUnknownPlaceholders) "Fallbacks: Shown" else "Fallbacks: Silent",
+            onClick = { onIntent(DemoDetailIntent.ToggleSduiUnknownPlaceholders) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+
+    if (uiState.sduiShowJsonEditor) {
+        AppCard(variant = CardVariant.Outlined) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+                AppTextField(
+                    value = uiState.sduiJsonInput,
+                    onValueChange = { onIntent(DemoDetailIntent.UpdateSduiJson(it)) },
+                    label = "Live SDUI JSON Schema",
+                    singleLine = false,
+                    maxLines = 12,
+                    showClearButton = false,
+                )
+                PrimaryButton(
+                    text = "Render JSON Schema",
+                    onClick = { onIntent(DemoDetailIntent.ApplySduiJson) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
+    uiState.sduiParseError?.let { parseError ->
+        AppCard(variant = CardVariant.Outlined) {
+            Text(
+                text = "Schema Parse Error: $parseError",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+
+    Text(
+        text = "2. Rendered Server-Driven Output",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+    )
+
+    uiState.parsedSduiSchema?.let { schema ->
+        SduiScreenRenderer(
+            schema = schema,
+            stateStore = sduiStateStore,
+            nodePlugins = sduiNodePlugins,
+            showUnknownPlaceholders = uiState.sduiShowUnknownPlaceholders,
+            onAction = { action -> onIntent(DemoDetailIntent.DispatchSduiAction(action)) },
+        )
+    }
+
+    Text(
+        text = "3. Live SDUI State & Action Log",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+    )
+
+    AppCard(variant = CardVariant.Outlined) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+            Text(
+                text = "Reactive State: ${if (sduiState.isEmpty()) "{}" else sduiState.toString()}",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (uiState.sduiActionLog.isEmpty()) {
+                Text(
+                    text = "Interact with rendered buttons above to inspect executed actions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                uiState.sduiActionLog.take(5).forEach { entry ->
+                    Text(
+                        text = entry,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
             }
         }
     }

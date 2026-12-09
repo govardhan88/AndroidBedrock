@@ -10,6 +10,7 @@ android {
 dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:datastore"))
+    implementation(project(":core:sdui"))
 
     implementation(libs.retrofit.core)
     implementation(libs.kotlinx.serialization.json)

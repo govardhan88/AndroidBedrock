@@ -106,6 +106,22 @@ class DemoRepositoryImpl @Inject constructor() : DemoRepository {
                         "Reactive BaseViewModel processing",
                     ),
             ),
+            DemoItem(
+                id = "sdui-engine",
+                title = "Server-Driven UI Engine",
+                description =
+                    "Scenario-agnostic SDUI engine with polymorphic JSON parsing, reactive form state, " +
+                        "unknown-node fallback, and Hilt plugin extensibility.",
+                category = "Core SDUI",
+                badgeText = "SDUI",
+                features =
+                    listOf(
+                        "Open polymorphic SduiNode & SduiAction contracts",
+                        "Hilt @IntoSet widget & route resolver plugins",
+                        "Live template interpolation & enabledWhen rules",
+                        "Forward-compatible unknown component fallback",
+                    ),
+            ),
         )
 
     override suspend fun getItems(): Result<List<DemoItem>> = Result.success(demoCatalog)

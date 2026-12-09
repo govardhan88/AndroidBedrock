@@ -24,6 +24,7 @@ include(":core:network")
 include(":core:ui")
 include(":core:datastore")
 include(":core:firebase")
+include(":core:sdui")
 
 // Application entry
 include(":app")
