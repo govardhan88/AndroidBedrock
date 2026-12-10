@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "base-tempate" ]
+    branches: [ "main", "showcase" ]
   pull_request:
-    branches: [ "main", "base-tempate" ]
+    branches: [ "main", "showcase" ]
   workflow_dispatch:
 
 concurrency:
@@ -119,7 +119,7 @@ jobs:
           if-no-files-found: error
 
       - name: Distribute to Firebase App Distribution
-        if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && env.FIREBASE_APP_ID != '' && env.FIREBASE_SERVICE_ACCOUNT_JSON != ''
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/showcase' || github.event_name == 'workflow_dispatch') && env.FIREBASE_APP_ID != '' && env.FIREBASE_SERVICE_ACCOUNT_JSON != ''
         continue-on-error: true
         uses: wzieba/Firebase-Distribution-Github-Action@a41b2f7ab3f7c2631b6a73fb2f660b517cef45a9 # v1.7.0
         with:
