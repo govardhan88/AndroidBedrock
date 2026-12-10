@@ -1,0 +1,97 @@
+name: Sync main to showcase
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-showcase
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-showcase:
+    name: Open Sync PR (main -> showcase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Check if showcase needs sync
+        id: check
+        run: |
+          git fetch origin main showcase
+          if git merge-base --is-ancestor origin/main origin/showcase; then
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
+            echo "✅ showcase is already up to date with main."
+          else
+            echo "needs_sync=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge main into temporary sync branch
+        if: steps.check.outputs.needs_sync == 'true'
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B chore/sync-main-to-showcase origin/showcase
+          if ! git merge origin/main --no-commit --no-ff; then
+            echo "❌ Merge conflict detected while syncing main -> showcase:"
+            git diff --name-only --diff-filter=U
+            git merge --abort
+            exit 1
+          fi
+          git commit -m "chore(showcase): sync latest changes from main"
+
+      - name: Set up JDK 21
+        if: steps.check.outputs.needs_sync == 'true'
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        if: steps.check.outputs.needs_sync == 'true'
+        uses: gradle/actions/setup-gradle@d156388eb19639ec20ade50009f3d199ce1e2808 # v4.1.0
+
+      - name: Configure Production Google Services JSON
+        if: steps.check.outputs.needs_sync == 'true' && env.GOOGLE_SERVICES_JSON != ''
+        run: |
+          echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Verify showcase formatting, tests, and debug build
+        if: steps.check.outputs.needs_sync == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew spotlessCheck :feature:demo:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Push sync branch and open or update Pull Request
+        if: steps.check.outputs.needs_sync == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          git push origin chore/sync-main-to-showcase --force
+          EXISTING_PR=$(gh pr list --base showcase --head chore/sync-main-to-showcase --state open --json number -q '.[0].number')
+          BODY=$(printf "## 🔄 Auto-Sync from \`main\`\n\nSynchronizes \`showcase\` with latest changes from \`main\` (\`%s\`).\n\n### ✅ Pre-PR Checks Run\n- \`./gradlew spotlessCheck\` — Passed\n- \`./gradlew :feature:demo:testDebugUnitTest\` — Passed\n- \`./gradlew :app:assembleDebug\` — Passed" "$MAIN_SHA")
+
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body "$BODY"
+            echo "✓ Updated existing Sync PR #$EXISTING_PR"
+          else
+            gh pr create \
+              --base showcase \
+              --head chore/sync-main-to-showcase \
+              --title "chore(showcase): sync latest changes from main" \
+              --body "$BODY"
+          fi
