@@ -5,19 +5,10 @@ import kotlinx.serialization.Serializable
 /**
  * Type-Safe Navigation Contract for application destinations.
  *
- * All feature modules register their Composable screens using these typed destinations.
- * Cross-feature navigation is completely verified at compile-time with zero raw strings.
+ * Open marker interface allowing feature modules to define internal `@Serializable`
+ * routes locally while keeping shared entry destinations here.
  */
-@Serializable
-sealed interface AppRoute {
+interface AppRoute {
     @Serializable
     data object Home : AppRoute
-
-    @Serializable
-    data object Demo : AppRoute
-
-    @Serializable
-    data class DemoDetail(
-        val optionId: String,
-    ) : AppRoute
 }
