@@ -48,6 +48,24 @@ class BaseUseCaseTest {
         override fun execute(parameters: String): Flow<AppResult<String>> = flowOf(AppResult.Success("Streamed: $parameters"))
     }
 
+    class FailingStreamUseCase(
+        dispatchers: AppDispatchers,
+    ) : FlowUseCase<Unit, String>(dispatchers) {
+        override fun execute(parameters: Unit): Flow<AppResult<String>> =
+            kotlinx.coroutines.flow.flow {
+                throw IllegalStateException("Stream failure")
+            }
+    }
+
+    class CancellingStreamUseCase(
+        dispatchers: AppDispatchers,
+    ) : FlowUseCase<Unit, String>(dispatchers) {
+        override fun execute(parameters: Unit): Flow<AppResult<String>> =
+            kotlinx.coroutines.flow.flow {
+                throw kotlinx.coroutines.CancellationException("Stream cancelled")
+            }
+    }
+
     @Test
     fun `suspending usecase executes successfully on dispatcher`() =
         runTest {
@@ -89,5 +107,26 @@ class BaseUseCaseTest {
             val result = useCase("item").first()
             assertTrue(result is AppResult.Success)
             assertEquals("Streamed: item", (result as AppResult.Success).data)
+        }
+
+    @Test
+    fun `flow usecase catches non-cancellation exceptions into AppError Unknown`() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val useCase = FailingStreamUseCase(TestDispatchers(testDispatcher))
+
+            val result = useCase(Unit).first()
+            assertTrue(result is AppResult.Error)
+            val error = (result as AppResult.Error).error
+            assertTrue(error is AppError.Unknown)
+            assertEquals("Stream failure", error.message)
+        }
+
+    @Test(expected = kotlinx.coroutines.CancellationException::class)
+    fun `flow usecase rethrows cancellation exception`() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val useCase = CancellingStreamUseCase(TestDispatchers(testDispatcher))
+            useCase(Unit).first()
         }
 }
