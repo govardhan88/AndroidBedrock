@@ -84,6 +84,10 @@ class SduiActionDispatcherTest {
 
     private data object UnhandledCustomAction : SduiAction
 
+    private data class TestDetailRoute(
+        val optionId: String,
+    ) : AppRoute
+
     @Before
     fun setUp() {
         navigator = FakeNavigator()
@@ -144,7 +148,7 @@ class SduiActionDispatcherTest {
                         args: Map<String, String>,
                     ): AppRoute? =
                         if (target == "demo_detail") {
-                            AppRoute.DemoDetail(args["optionId"].orEmpty())
+                            TestDetailRoute(args["optionId"].orEmpty())
                         } else {
                             null
                         }
@@ -161,7 +165,7 @@ class SduiActionDispatcherTest {
                 NavigateAction(target = "demo_detail", args = mapOf("optionId" to "{opt}")),
                 stateStore,
             )
-            assertEquals(AppRoute.DemoDetail("sdui-engine"), navigator.lastRoute)
+            assertEquals(TestDetailRoute("sdui-engine"), navigator.lastRoute)
 
             dispatcher.dispatch(NavigateAction(target = "missing_screen"), stateStore)
             val firstEvent = dispatcher.events.first()

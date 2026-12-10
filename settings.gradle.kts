@@ -28,6 +28,3 @@ include(":core:sdui")
 
 // Application entry
 include(":app")
-
-// Feature: demo (compact)
-include(":feature:demo")

@@ -76,10 +76,7 @@ class MainActivity : ComponentActivity() {
                             startDestination = AppRoute.Home,
                         ) {
                             composable<AppRoute.Home> {
-                                StarterScreen(
-                                    onNavigateToDemo = { appNavigator.navigateTo(AppRoute.Demo) },
-                                    onOptionClick = { optionId -> appNavigator.navigateTo(AppRoute.DemoDetail(optionId)) },
-                                )
+                                StarterScreen()
                             }
                             featureEntries.forEach { entry ->
                                 entry.registerRoute(this, navController)
