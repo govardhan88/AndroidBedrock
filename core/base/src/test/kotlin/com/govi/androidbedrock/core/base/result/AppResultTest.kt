@@ -106,5 +106,27 @@ class AppResultTest {
         assertEquals("Validation failed.", validation.message)
         assertEquals("username", validation.field)
         assertEquals("Required", validation.errors["username"])
+
+        val server = AppError.Server(code = 502)
+        assertEquals(502, server.code)
+        assertEquals("Server error occurred. Please try again later.", server.message)
+
+        val auth = AppError.Authentication()
+        assertEquals("Session expired or authentication failed.", auth.message)
+
+        val network = AppError.Network()
+        assertEquals("No internet connection available.", network.message)
+
+        val cause = IllegalArgumentException("bad input")
+        val unknown = AppError.Unknown(cause = cause)
+        assertEquals("An unexpected error occurred.", unknown.message)
+        assertEquals(cause, unknown.cause)
+    }
+
+    @Test
+    fun `map forwards Loading state unchanged`() {
+        val result: AppResult<Int> = AppResult.Loading
+        val mapped = result.map { it + 1 }
+        assertTrue(mapped is AppResult.Loading)
     }
 }

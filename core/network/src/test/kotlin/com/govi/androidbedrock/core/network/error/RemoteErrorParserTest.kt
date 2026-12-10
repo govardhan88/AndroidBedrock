@@ -111,4 +111,34 @@ class RemoteErrorParserTest {
 
         assertNull(result)
     }
+
+    @Test
+    fun parse_returnsNull_forNonObjectJsonAndOversizedPlainText() {
+        assertNull(RemoteErrorParser.parse("[1, 2, 3]"))
+        assertNull(RemoteErrorParser.parse("a".repeat(300)))
+    }
+
+    @Test
+    fun parse_skipsNestedObjectsAndBlankFieldErrorsGracefully() {
+        val json =
+            """
+            {
+                "message": "  ",
+                "detail": "",
+                "error": "Fallback error",
+                "errors": {
+                    "nested": { "sub": "ignored" },
+                    "emptyList": [],
+                    "blank": "   ",
+                    "valid": "Required field"
+                }
+            }
+            """.trimIndent()
+        val result = RemoteErrorParser.parse(json)
+
+        assertNotNull(result)
+        assertEquals("Fallback error", result?.message)
+        assertEquals("Required field", result?.fieldErrors?.get("valid"))
+        assertEquals(1, result?.fieldErrors?.size)
+    }
 }

@@ -2,6 +2,9 @@ package com.govi.androidbedrock.feature.demo.presentation.sdui
 
 import com.govi.androidbedrock.core.base.result.AppResult
 import com.govi.androidbedrock.core.navigation.route.AppRoute
+import com.govi.androidbedrock.core.sdui.model.SduiBadgeVariant
+import com.govi.androidbedrock.core.sdui.model.SduiCondition
+import com.govi.androidbedrock.core.sdui.model.SduiScreenSchema
 import com.govi.androidbedrock.core.sdui.parser.SduiParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +20,27 @@ class DemoSduiPluginTest {
             val result = parser.parseScreen(preset.json)
             assertTrue("Preset ${preset.id} failed to parse", result is AppResult.Success)
         }
+    }
+
+    @Test
+    fun `MetricTileNode round-trips through SduiParser`() {
+        val parser = SduiParser(nodePlugins = setOf(DemoMetricTilePlugin()))
+        val schema =
+            SduiScreenSchema(
+                screenId = "tile_test",
+                root =
+                    MetricTileNode(
+                        label = "Revenue",
+                        value = "$1,250",
+                        badge = "Live",
+                        badgeVariant = SduiBadgeVariant.Success,
+                        visibleWhen = SduiCondition(stateKey = "show", equals = "true"),
+                    ),
+            )
+        val encoded = parser.encodeScreen(schema)
+        val decoded = parser.parseScreen(encoded)
+        assertTrue(decoded is AppResult.Success)
+        assertEquals(schema, (decoded as AppResult.Success).data)
     }
 
     @Test
